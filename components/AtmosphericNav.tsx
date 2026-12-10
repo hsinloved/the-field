@@ -16,26 +16,29 @@ export default function AtmosphericNav({ open, onClose, filters, onChange, resul
   const set = <K extends keyof Filters>(k: K) => (v: Filters[K]) => onChange({ ...filters, [k]: v });
 
   return (
-    <Sheet open={open} onClose={onClose} label="Filter threads">
-      <div className="mb-6 flex items-baseline justify-between">
-        <h2 className="font-display text-[26px] font-light">Conditions</h2>
-        {activeCount(filters) > 0 && (
-          <button type="button" className="label text-stone" onClick={() => onChange(EMPTY_FILTERS)}>
-            Clear
-          </button>
-        )}
-      </div>
+    <Sheet open={open} onClose={onClose} title="Conditions" eyebrow="Filter threads">
       <ChipGroup label="Temperature" options={TEMPERATURES} selected={filters.temperature} onChange={set("temperature")} />
       <ChipGroup label="Terrain" options={TERRAINS} selected={filters.terrain} onChange={set("terrain")} />
       <ChipGroup label="Pace" options={PACES} selected={filters.pace} onChange={set("pace")} />
       <ChipGroup label="Movement" options={MOVEMENTS} selected={filters.movement} onChange={set("movement")} />
-      <button
-        type="button"
-        onClick={onClose}
-        className="label mt-2 w-full bg-ink py-4 text-paper"
-      >
-        Show {resultCount} {resultCount === 1 ? "thread" : "threads"}
-      </button>
+      {/* Actions sit in the thumb zone, sticky to the bottom of the sheet. */}
+      <div className="sticky bottom-0 -mx-6 flex gap-3 bg-paper px-6 pt-3">
+        <button
+          type="button"
+          disabled={activeCount(filters) === 0}
+          onClick={() => onChange(EMPTY_FILTERS)}
+          className="label min-h-12 border border-ink px-5 text-ink transition-opacity active:opacity-60 disabled:border-stone-light disabled:text-stone-dark disabled:opacity-60"
+        >
+          Clear
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="label min-h-12 flex-1 bg-ink text-paper active:opacity-80"
+        >
+          Show {resultCount} {resultCount === 1 ? "thread" : "threads"}
+        </button>
+      </div>
     </Sheet>
   );
 }

@@ -22,7 +22,7 @@ export default function ChipGroup<T extends string>({
 
   return (
     <fieldset className="mb-6">
-      <legend className="label mb-3 text-stone">{label}</legend>
+      <legend className="label mb-3 text-stone-dark">{label}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => {
           const on = selected.includes(o);
@@ -33,7 +33,7 @@ export default function ChipGroup<T extends string>({
               type="button"
               aria-pressed={on}
               onClick={() => toggle(o)}
-              className="border px-3 py-1.5 text-[13px] transition-colors"
+              className="min-h-11 border px-4 text-[15px] transition-colors duration-150 active:opacity-70"
               style={{
                 borderColor: on ? c : "#d8d3cb",
                 background: on ? c : "transparent",

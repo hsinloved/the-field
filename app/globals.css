@@ -12,6 +12,9 @@ body {
   font-family: "DM Sans", system-ui, sans-serif;
   font-weight: 300;
   -webkit-font-smoothing: antialiased;
+  /* Respect the user's text-size setting; never block pinch-zoom. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 /* Design rule: no border-radius anywhere except half-sheets. */
@@ -19,14 +22,49 @@ body {
   border-radius: 0;
 }
 
+/* Mobile: no 300ms tap delay, no grey tap flash (we draw our own press state). */
+a,
+button,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Metadata labels. 12px is the mobile floor; colour must be stone-dark or ink for 4.5:1. */
 .label {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
-  letter-spacing: 0.18em;
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 :focus-visible {
-  outline: 1px solid #1a1917;
+  outline: 2px solid currentColor;
   outline-offset: 2px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Safe areas (notch, Dynamic Island, home indicator). Requires viewport-fit=cover. */
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

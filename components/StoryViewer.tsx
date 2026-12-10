@@ -1,17 +1,23 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PeekSheet from "./PeekSheet";
+import { CloseIcon } from "./icons";
 import type { Product, Thread, TripPhase } from "@/lib/types";
 import { TONE_ACCENT, TONE_ITALIC, TONE_LABEL } from "@/lib/design";
+import { FROM_FEED_KEY, readSession, writeSession } from "@/lib/session";
 
 const PHASES: TripPhase[] = ["Before", "Approach", "During", "After"];
+const SWIPE_PX = 50; // horizontal swipe to change frame
+const DISMISS_PX = 90; // downward swipe to close
+const TAP_SLOP = 10; // movement under this is a tap
 
 /**
  * Full-screen story. Frames are the trip; the final card is the curator note.
- * Tap right/left (or arrow keys) to move; tap an annotation to peek a product.
+ * Touch: tap left third = back, elsewhere = next; swipe left/right; swipe down closes.
+ * Keyboard: ←/→/Space, Escape closes. Every gesture has a visible or keyboard alternative.
  */
 export default function StoryViewer({
   thread,
@@ -21,128 +27,244 @@ export default function StoryViewer({
   /** Products referenced by this thread, keyed by id. */
   products: Record<string, Product>;
 }) {
+  const router = useRouter();
   const total = thread.frames.length + 1; // + curator note card
   const [index, setIndex] = useState(0);
   const [peekId, setPeekId] = useState<string | null>(null);
+  const [dragY, setDragY] = useState(0);
+  const start = useRef<{ x: number; y: number; id: number } | null>(null);
 
   const accent = TONE_ACCENT[thread.tone];
   const italic = TONE_ITALIC[thread.tone];
-  const frame = thread.frames[index];
   const isNote = index === thread.frames.length;
+  const frame = isNote ? null : thread.frames[index];
   const phasesPresent = useMemo(
     () => PHASES.filter((p) => thread.frames.some((f) => f.phase === p)),
     [thread.frames],
   );
 
-  const go = useCallback(
-    (d: number) => setIndex((i) => Math.min(total - 1, Math.max(0, i + d))),
-    [total],
-  );
+  const go = useCallback((d: number) => setIndex((i) => Math.min(total - 1, Math.max(0, i + d))), [total]);
+
+  /** Back to the feed: real history back if we came from it (keeps scroll), else navigate. */
+  const close = useCallback(() => {
+    if (readSession<boolean>(FROM_FEED_KEY) && window.history.length > 1) {
+      writeSession(FROM_FEED_KEY, null);
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }, [router]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (peekId) return;
-      if (e.key === "ArrowRight" || e.key === " ") go(1);
-      if (e.key === "ArrowLeft") go(-1);
+      if (e.key === "ArrowRight" || e.key === " ") {
+        e.preventDefault();
+        go(1);
+      } else if (e.key === "ArrowLeft") go(-1);
+      else if (e.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, peekId]);
+  }, [go, close, peekId]);
 
-  const [a, b] = isNote ? ["#f6f4f0", "#ece8e1"] : frame.atmosphere;
+  // Stories own the whole screen: stop pull-to-refresh and rubber-band scrolling.
+  useEffect(() => {
+    const html = document.documentElement;
+    const prev = html.style.overscrollBehavior;
+    html.style.overscrollBehavior = "none";
+    return () => {
+      html.style.overscrollBehavior = prev;
+    };
+  }, []);
+
+  // --- Gesture layer (pointer events: works for touch, pen and mouse) ---
+  const onPointerDown = (e: React.PointerEvent) => {
+    start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const s = start.current;
+    if (!s || s.id !== e.pointerId) return;
+    const dy = e.clientY - s.y;
+    const dx = e.clientX - s.x;
+    if (dy > 0 && dy > Math.abs(dx)) setDragY(dy);
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    const s = start.current;
+    start.current = null;
+    setDragY(0);
+    if (!s || s.id !== e.pointerId) return;
+    const dx = e.clientX - s.x;
+    const dy = e.clientY - s.y;
+    if (dy > DISMISS_PX && dy > Math.abs(dx)) return close();
+    if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy)) return go(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) < TAP_SLOP && Math.abs(dy) < TAP_SLOP) {
+      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      go(e.clientX - rect.left < rect.width / 3 ? -1 : 1);
+    }
+  };
+
+  const [a, b] = isNote ? ["#f6f4f0", "#ece8e1"] : frame!.atmosphere;
   const fg = isNote ? "#1a1917" : "#f6f4f0";
+  const sub = isNote ? "text-stone-dark" : "text-paper/80";
 
   return (
     <div
-      className="relative h-dvh w-full select-none overflow-hidden transition-[background] duration-700"
-      style={{ background: `linear-gradient(170deg, ${a}, ${b})`, color: fg }}
+      className="relative h-dvh w-full select-none overflow-hidden"
+      style={{
+        background: `linear-gradient(170deg, ${a}, ${b})`,
+        color: fg,
+        transform: dragY ? `translateY(${dragY * 0.5}px) scale(${1 - Math.min(dragY, 300) / 3000})` : undefined,
+        transition: dragY ? "none" : "transform 200ms ease-out, background 600ms ease",
+      }}
     >
-      {/* Progress */}
-      <div className="absolute inset-x-0 top-0 z-20 flex gap-1 px-3 pt-3">
-        {Array.from({ length: total }).map((_, i) => (
-          <span key={i} className="h-[2px] flex-1" style={{ background: fg, opacity: i <= index ? 0.9 : 0.25 }} />
-        ))}
+      {/* Screen reader announcement of the current frame */}
+      <p className="sr-only" aria-live="polite">
+        {isNote
+          ? `From the shop: ${thread.curatorNote}`
+          : `Frame ${index + 1} of ${thread.frames.length}. ${frame!.phase}, ${frame!.time}. ${frame!.caption}`}
+      </p>
+
+      {/* Gesture layer, under the controls */}
+      <div
+        className="absolute inset-0 z-10 touch-none"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          start.current = null;
+          setDragY(0);
+        }}
+        aria-hidden="true"
+      />
+
+      {/* Top chrome, below the notch / Dynamic Island */}
+      <div className="absolute inset-x-0 top-0 z-20" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+        <div
+          className="flex gap-1 px-3 pt-2"
+          role="progressbar"
+          aria-label="Story progress"
+          aria-valuemin={1}
+          aria-valuemax={total}
+          aria-valuenow={index + 1}
+        >
+          {Array.from({ length: total }).map((_, i) => (
+            <span key={i} className="h-[2px] flex-1" style={{ background: fg, opacity: i <= index ? 0.95 : 0.3 }} />
+          ))}
+        </div>
+
+        <header className="flex items-start justify-between pl-4 pr-1 pt-2">
+          <div className="pt-2">
+            <p className="label">
+              {thread.person.name} · {thread.movement}
+            </p>
+            <p className={`label mt-1 ${sub}`}>
+              {TONE_LABEL[thread.tone]}
+              {thread.format === "minimal" ? " · Minimal kit" : ""}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close story"
+            className="flex h-11 w-11 items-center justify-center active:opacity-60"
+          >
+            <CloseIcon size={20} />
+          </button>
+        </header>
+
+        <nav aria-label="Trip phases" className="flex gap-1 px-2">
+          {phasesPresent.map((p) => {
+            const active = !isNote && frame!.phase === p;
+            return (
+              <button
+                key={p}
+                type="button"
+                aria-current={active ? "step" : undefined}
+                className="label flex min-h-11 items-center px-2 transition-opacity active:opacity-60"
+                style={{ opacity: active ? 1 : 0.6 }}
+                onClick={() => setIndex(thread.frames.findIndex((f) => f.phase === p))}
+              >
+                <span className="border-b pb-1" style={{ borderColor: active ? fg : "transparent" }}>
+                  {p}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
-      {/* Header */}
-      <header className="absolute inset-x-0 top-6 z-20 flex items-start justify-between px-4">
-        <div>
-          <p className="label opacity-80">{thread.person.name} · {thread.movement}</p>
-          <p className="label mt-1 opacity-50">{TONE_LABEL[thread.tone]}{thread.format === "minimal" ? " · Minimal kit" : ""}</p>
-        </div>
-        <Link href="/" aria-label="Close thread" className="label px-1 py-1 opacity-80 hover:opacity-100">
-          Close
-        </Link>
-      </header>
-
-      {/* Trip phase timeline */}
-      <nav aria-label="Trip phases" className="absolute inset-x-0 top-[84px] z-20 flex gap-4 px-4">
-        {phasesPresent.map((p) => {
-          const active = !isNote && frame.phase === p;
-          return (
-            <button
-              key={p}
-              type="button"
-              className="label border-b pb-1 transition-opacity"
-              style={{ borderColor: active ? accent : "transparent", opacity: active ? 1 : 0.45 }}
-              onClick={() => setIndex(thread.frames.findIndex((f) => f.phase === p))}
-            >
-              {p}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* Tap zones */}
-      <button type="button" aria-label="Previous" className="absolute inset-y-0 left-0 z-10 w-1/3" onClick={() => go(-1)} />
-      <button type="button" aria-label="Next" className="absolute inset-y-0 right-0 z-10 w-2/3" onClick={() => go(1)} />
-
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={index}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.35 }}
+          exit={{ opacity: 0, transition: { duration: 0.15 } }}
+          transition={{ duration: 0.3 }}
           className="pointer-events-none absolute inset-0"
         >
           {isNote ? (
-            <div className="flex h-full flex-col justify-center px-8">
-              <p className="label mb-6" style={{ color: accent }}>From the shop</p>
+            <div
+              className="flex h-full flex-col justify-center px-8"
+              style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+            >
+              <p className="label mb-6 flex items-center gap-2 text-stone-dark">
+                <span className="inline-block h-1.5 w-1.5" style={{ background: accent }} aria-hidden="true" />
+                From the shop
+              </p>
               <blockquote className="font-display text-[30px] font-light italic leading-[1.2]">
                 {thread.curatorNote}
               </blockquote>
-              <p className="label mt-10 text-stone">
+              <p className="label mt-10 text-stone-dark">
                 {thread.title} — {thread.location}
               </p>
-              <Link href="/" className="label pointer-events-auto relative z-20 mt-10 self-start border-b border-ink pb-1">
+              <button
+                type="button"
+                onClick={close}
+                className="label pointer-events-auto relative z-20 mt-8 flex min-h-11 items-center self-start border-b border-ink active:opacity-60"
+              >
                 Back to the log
-              </Link>
+              </button>
             </div>
           ) : (
             <>
-              {frame.annotations.map((an) => {
+              {frame!.annotations.map((an) => {
                 const p = products[an.productId];
+                if (!p) return null;
                 return (
                   <button
                     key={an.productId}
                     type="button"
                     onClick={() => setPeekId(an.productId)}
-                    className="pointer-events-auto absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 bg-paper/90 px-2.5 py-1.5 text-ink backdrop-blur-sm"
-                    style={{ left: `${an.x}%`, top: `${an.y}%` }}
+                    aria-haspopup="dialog"
+                    className="pointer-events-auto absolute z-20 flex min-h-11 max-w-[70vw] -translate-x-1/2 -translate-y-1/2 items-center gap-2 bg-paper/95 px-3 text-ink shadow-[0_2px_12px_rgba(26,25,23,0.18)] active:scale-[0.97] active:opacity-90"
+                    // Keep labels clear of the screen edges on narrow phones.
+                    style={{ left: `${Math.min(80, Math.max(20, an.x))}%`, top: `${Math.min(64, Math.max(28, an.y))}%` }}
                   >
-                    <span className="inline-block h-1.5 w-1.5" style={{ background: accent }} />
-                    <span className="font-mono text-[10px] tracking-[0.08em]">{p.name}</span>
+                    <span className="inline-block h-1.5 w-1.5 shrink-0" style={{ background: accent }} aria-hidden="true" />
+                    <span className="truncate font-mono text-[12px] tracking-[0.04em]">{p.name}</span>
                   </button>
                 );
               })}
-              <div className="absolute inset-x-0 bottom-0 px-5 pb-10">
-                <p className="label mb-3 opacity-70">{frame.phase} · {frame.time}</p>
+              {/* Scrim guarantees caption contrast on light atmospheres. */}
+              <div
+                className="absolute inset-x-0 bottom-0 px-5 pt-24"
+                style={{
+                  paddingBottom: "max(40px, calc(env(safe-area-inset-bottom) + 24px))",
+                  background: "linear-gradient(to top, rgba(26,25,23,0.6), rgba(26,25,23,0))",
+                }}
+              >
+                <p className="label mb-3 text-paper/85">
+                  {frame!.phase} · {frame!.time}
+                </p>
                 <p className={`font-display text-[28px] font-light leading-[1.15] ${italic ? "italic" : ""}`}>
-                  {frame.caption}
+                  {frame!.caption}
                 </p>
                 {index === 0 && (
-                  <p className="label mt-4 opacity-50">{thread.location} · {thread.season}</p>
+                  <p className="label mt-4 text-paper/75">
+                    {thread.location} · {thread.season}
+                  </p>
                 )}
               </div>
             </>
@@ -150,11 +272,17 @@ export default function StoryViewer({
         </motion.div>
       </AnimatePresence>
 
-      <PeekSheet
-        product={peekId ? products[peekId] : null}
-        tone={thread.tone}
-        onClose={() => setPeekId(null)}
-      />
+      {/* Keyboard / switch-access alternatives to the tap zones */}
+      <div className="sr-only focus-within:not-sr-only focus-within:absolute focus-within:bottom-4 focus-within:right-4 focus-within:z-30 focus-within:flex focus-within:gap-2">
+        <button type="button" onClick={() => go(-1)} className="label min-h-11 bg-paper px-4 text-ink">
+          Previous
+        </button>
+        <button type="button" onClick={() => go(1)} className="label min-h-11 bg-paper px-4 text-ink">
+          Next
+        </button>
+      </div>
+
+      <PeekSheet product={peekId ? products[peekId] : null} tone={thread.tone} onClose={() => setPeekId(null)} />
     </div>
   );
 }
