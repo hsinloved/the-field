@@ -11,6 +11,23 @@ npm run dev
 
 Open http://localhost:3000. The layout is mobile-first, with a 430px max width.
 
+**Live:** https://the-field-puce.vercel.app (deployed on Vercel from `main`).
+
+## Content: Supabase or bundled data
+
+All content is read through `lib/data/source.ts`:
+
+- If `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set, the app reads published threads and their products from Supabase. Pages refresh every 60 seconds.
+- Otherwise it uses the placeholder data bundled in `lib/data/`.
+
+To set up the database:
+
+1. Run `supabase/migrations/20261210000000_field_log_schema.sql`. It creates the tables, row-level security (the public can read published content only), and a trigger that blocks publishing a thread with the wrong number of products.
+2. Run `supabase/seed.sql`. It loads the placeholder content and is safe to re-run. Regenerate it from `lib/data` with `npm run db:seed-sql`.
+3. Copy `.env.example` to `.env.local`, fill in both values, and add the same two variables to the Vercel project.
+
+Threads that break a curation rule are hidden and logged, so they never crash the page.
+
 ## Structure
 
 | Path | What it is |
@@ -24,7 +41,10 @@ Open http://localhost:3000. The layout is mobile-first, with a 430px max width.
 | `components/ChipGroup.tsx` | Reusable toggle chips |
 | `components/ThreadCard.tsx` | Feed card with movement badge, "Minimal kit" badge and item count |
 | `lib/types.ts` | Domain types, shaped like the planned CMS schema |
-| `lib/data/threads.ts` / `products.ts` | Hardcoded placeholder content, plus curation-rule validation |
+| `lib/data/source.ts` | Content loader: Supabase if configured, bundled data otherwise |
+| `lib/data/threads.ts` / `products.ts` | Bundled placeholder content (also the seed source) |
+| `lib/curation.ts` | Curation rules: product caps, curator note, valid product references |
+| `supabase/` | Schema migration and generated seed |
 | `lib/filters.ts` | Filter axes, context prompts, filter logic |
 | `lib/design.ts` | Tonal registers: accent colour and caption style |
 
@@ -51,7 +71,7 @@ Open http://localhost:3000. The layout is mobile-first, with a 430px max width.
 
 ## Roadmap
 
-- **Sprint 2:** replace `lib/data/*` with a CMS (Sanity or Supabase) using the same types.
+- Connect a Supabase project (the schema and seed are ready, see above).
 - Real photography in place of the gradient "atmosphere" placeholders.
 - Cart and checkout, still reached only from story context.
 

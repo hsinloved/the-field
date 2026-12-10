@@ -1,6 +1,10 @@
 import EntryView from "@/components/EntryView";
-import { THREADS } from "@/lib/data/threads";
+import { getThreads } from "@/lib/data/source";
 
-export default function Home() {
-  return <EntryView threads={THREADS} />;
+/** Re-fetch content from the CMS at most once a minute. */
+export const revalidate = 60;
+
+export default async function Home() {
+  const threads = await getThreads();
+  return <EntryView threads={threads} />;
 }

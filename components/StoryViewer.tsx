@@ -4,8 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import PeekSheet from "./PeekSheet";
-import type { Thread, TripPhase } from "@/lib/types";
-import { PRODUCT_INDEX } from "@/lib/data/products";
+import type { Product, Thread, TripPhase } from "@/lib/types";
 import { TONE_ACCENT, TONE_ITALIC, TONE_LABEL } from "@/lib/design";
 
 const PHASES: TripPhase[] = ["Before", "Approach", "During", "After"];
@@ -14,7 +13,14 @@ const PHASES: TripPhase[] = ["Before", "Approach", "During", "After"];
  * Full-screen story. Frames are the trip; the final card is the curator note.
  * Tap right/left (or arrow keys) to move; tap an annotation to peek a product.
  */
-export default function StoryViewer({ thread }: { thread: Thread }) {
+export default function StoryViewer({
+  thread,
+  products,
+}: {
+  thread: Thread;
+  /** Products referenced by this thread, keyed by id. */
+  products: Record<string, Product>;
+}) {
   const total = thread.frames.length + 1; // + curator note card
   const [index, setIndex] = useState(0);
   const [peekId, setPeekId] = useState<string | null>(null);
@@ -116,7 +122,7 @@ export default function StoryViewer({ thread }: { thread: Thread }) {
           ) : (
             <>
               {frame.annotations.map((an) => {
-                const p = PRODUCT_INDEX[an.productId];
+                const p = products[an.productId];
                 return (
                   <button
                     key={an.productId}
@@ -145,7 +151,7 @@ export default function StoryViewer({ thread }: { thread: Thread }) {
       </AnimatePresence>
 
       <PeekSheet
-        product={peekId ? PRODUCT_INDEX[peekId] : null}
+        product={peekId ? products[peekId] : null}
         tone={thread.tone}
         onClose={() => setPeekId(null)}
       />

@@ -1,5 +1,6 @@
 import type { Thread } from "../types";
 import { PRODUCT_INDEX } from "./products";
+import { validateThread } from "../curation";
 
 /**
  * Hardcoded threads. Replaced by a CMS in Sprint 2 (see README).
@@ -282,31 +283,5 @@ export const THREADS: Thread[] = [
   },
 ];
 
-/** Distinct products appearing in a thread, in order of first appearance. */
-export function threadProductIds(thread: Thread): string[] {
-  const seen = new Set<string>();
-  for (const f of thread.frames) for (const a of f.annotations) seen.add(a.productId);
-  return [...seen];
-}
-
-export function getThread(slug: string): Thread | undefined {
-  return THREADS.find((t) => t.slug === slug);
-}
-
-/**
- * Enforces the curation rules from the brief. Throws at build/dev time so
- * an over-stuffed thread can never ship.
- */
-export function validateThread(t: Thread): void {
-  const n = threadProductIds(t).length;
-  const [min, max] = t.format === "minimal" ? [1, 2] : [3, 7];
-  if (n < min || n > max)
-    throw new Error(`Thread "${t.slug}" has ${n} products; ${t.format} threads need ${min}–${max}.`);
-  if (!t.curatorNote.trim()) throw new Error(`Thread "${t.slug}" is missing a curator note.`);
-  for (const f of t.frames)
-    for (const a of f.annotations)
-      if (!PRODUCT_INDEX[a.productId])
-        throw new Error(`Thread "${t.slug}" references unknown product "${a.productId}".`);
-}
-
-THREADS.forEach(validateThread);
+// Fail the build if the bundled fallback content ever breaks a curation rule.
+THREADS.forEach((t) => validateThread(t, PRODUCT_INDEX));

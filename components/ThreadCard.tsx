@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Thread } from "@/lib/types";
 import { TONE_ACCENT } from "@/lib/design";
-import { threadProductIds } from "@/lib/data/threads";
+import { threadProductIds } from "@/lib/curation";
 
 export default function ThreadCard({ thread }: { thread: Thread }) {
   const accent = TONE_ACCENT[thread.tone];
