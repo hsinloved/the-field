@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PeekSheet from "./PeekSheet";
@@ -151,6 +152,34 @@ export default function StoryViewer({
           ? `From the shop: ${thread.curatorNote}`
           : `Frame ${index + 1} of ${thread.frames.length}. ${frame!.phase}, ${frame!.time}. ${frame!.caption}`}
       </p>
+
+      {/* Frame image over the gradient placeholder; the next one is mounted hidden so it is ready. */}
+      {!isNote && frame!.image && (
+        <motion.div
+          key={`img-${index}`}
+          className="pointer-events-none absolute inset-0"
+          initial={{ opacity: 0.4 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.35 }}
+          aria-hidden="true"
+        >
+          <Image src={frame!.image} alt="" fill priority sizes="(max-width: 430px) 100vw, 430px" className="object-cover" />
+        </motion.div>
+      )}
+      {thread.frames[index + 1]?.image && (
+        <div className="pointer-events-none absolute inset-0 opacity-0" aria-hidden="true">
+          <Image src={thread.frames[index + 1].image!} alt="" fill sizes="(max-width: 430px) 100vw, 430px" className="object-cover" />
+        </div>
+      )}
+
+      {/* Top scrim keeps the progress bar and phase tabs legible over light skies. */}
+      {!isNote && (
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-56"
+          style={{ background: "linear-gradient(to bottom, rgba(26,25,23,0.45), rgba(26,25,23,0))" }}
+          aria-hidden="true"
+        />
+      )}
 
       {/* Surface for taps and swipes; touch-none stops the browser claiming the gesture. */}
       <div className="absolute inset-0 z-10 touch-none" aria-hidden="true" />

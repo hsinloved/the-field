@@ -26,8 +26,8 @@ THREADS.forEach((t, i) => {
     `on conflict (slug) do nothing;`,
   );
   t.frames.forEach((f, pos) => {
-    const frameValues = `(${q(t.slug)}, ${pos}, ${q(f.phase)}, ${q(f.time)}, ${q(f.caption)}, ${q(f.atmosphere[0])}, ${q(f.atmosphere[1])})`;
-    const frameInsert = `insert into public.frames (thread_slug, position, phase, time_label, caption, atmosphere_from, atmosphere_to) values ${frameValues} on conflict (thread_slug, position) do nothing`;
+    const frameValues = `(${q(t.slug)}, ${pos}, ${q(f.phase)}, ${q(f.time)}, ${q(f.caption)}, ${q(f.atmosphere[0])}, ${q(f.atmosphere[1])}, ${f.image ? q(f.image) : "null"})`;
+    const frameInsert = `insert into public.frames (thread_slug, position, phase, time_label, caption, atmosphere_from, atmosphere_to, image_url) values ${frameValues} on conflict (thread_slug, position) do nothing`;
     if (f.annotations.length === 0) {
       lines.push(`${frameInsert};`);
       return;

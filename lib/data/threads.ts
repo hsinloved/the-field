@@ -283,5 +283,9 @@ export const THREADS: Thread[] = [
   },
 ];
 
+// Until photography exists every frame uses its generated plate
+// (scripts/render-plates.py writes public/plates/<slug>-<n>.jpg).
+THREADS.forEach((t) => t.frames.forEach((f, i) => (f.image ??= `/plates/${t.slug}-${i}.jpg`)));
+
 // Fail the build if the bundled fallback content ever breaks a curation rule.
 THREADS.forEach((t) => validateThread(t, PRODUCT_INDEX));

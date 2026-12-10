@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import type { Thread } from "@/lib/types";
 import { TONE_ACCENT } from "@/lib/design";
@@ -10,6 +11,7 @@ export default function ThreadCard({ thread, priority = false }: { thread: Threa
   const accent = TONE_ACCENT[thread.tone];
   const count = threadProductIds(thread).length;
   const [a, b] = thread.frames[0].atmosphere;
+  const cover = thread.frames[0].image;
 
   return (
     <Link
@@ -24,6 +26,16 @@ export default function ThreadCard({ thread, priority = false }: { thread: Threa
           className="relative aspect-[4/5] w-full overflow-hidden"
           style={{ background: `linear-gradient(160deg, ${a}, ${b})` }}
         >
+          {cover && (
+            <Image
+              src={cover}
+              alt=""
+              fill
+              priority={priority}
+              sizes="(max-width: 430px) 100vw, 430px"
+              className="object-cover"
+            />
+          )}
           <div className="absolute left-4 top-4 flex flex-wrap gap-2">
             <span className="label bg-paper/95 px-2 py-1 text-ink">{thread.movement}</span>
             {thread.format === "minimal" && (

@@ -76,3 +76,11 @@ Threads that break a curation rule are hidden and logged, so they never crash th
 - Cart and checkout, still reached only from story context.
 
 > All people, places, makers and products in `lib/data` are placeholder content.
+
+## Imagery
+
+Every frame shows a generated "plate" from `public/plates/<slug>-<n>.jpg`. These are code-drawn
+landscapes tinted to each frame's `atmosphere` colours, standing in until real photography exists.
+Regenerate them with `python3 scripts/render-plates.py` (needs numpy and Pillow; output is deterministic).
+To use a real photo, set `image` on the frame (or `image_url` in Supabase). The gradient stays as the
+loading placeholder.

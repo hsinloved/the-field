@@ -39,6 +39,7 @@ interface ThreadRow {
     caption: string;
     atmosphere_from: string;
     atmosphere_to: string;
+    image_url: string | null;
     annotations: { product_id: string; x: number; y: number }[];
   }[];
 }
@@ -46,7 +47,7 @@ interface ThreadRow {
 const THREAD_SELECT = `
   slug, title, location, season, movement, tone, format, temperature, terrain, pace,
   person_name, person_note, curator_note,
-  frames ( id, position, phase, time_label, caption, atmosphere_from, atmosphere_to,
+  frames ( id, position, phase, time_label, caption, atmosphere_from, atmosphere_to, image_url,
            annotations ( product_id, x, y ) )
 `;
 
@@ -72,6 +73,7 @@ function toThread(r: ThreadRow): Thread {
         time: f.time_label,
         caption: f.caption,
         atmosphere: [f.atmosphere_from, f.atmosphere_to],
+        image: f.image_url ?? undefined,
         annotations: f.annotations.map((a) => ({ productId: a.product_id, x: Number(a.x), y: Number(a.y) })),
       })),
   };

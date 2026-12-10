@@ -41,8 +41,10 @@ export interface Frame {
   /** Time-of-day or elapsed marker, e.g. "05:40" or "Day 2". */
   time: string;
   caption: string;
-  /** Two-stop gradient standing in for photography until assets exist. */
+  /** Two-stop gradient: the frame's palette, and the placeholder while the image loads. */
   atmosphere: [string, string];
+  /** Portrait image for the frame (path under /public or an absolute URL). */
+  image?: string;
   annotations: Annotation[];
 }
 
