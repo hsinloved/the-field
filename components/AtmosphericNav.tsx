@@ -34,9 +34,12 @@ export default function AtmosphericNav({ open, onClose, filters, onChange, resul
         <button
           type="button"
           onClick={onClose}
-          className="label min-h-12 flex-1 bg-ink text-paper active:opacity-80"
+          disabled={resultCount === 0}
+          className="label min-h-12 flex-1 bg-ink text-paper active:opacity-80 disabled:bg-stone-light disabled:text-ink"
         >
-          Show {resultCount} {resultCount === 1 ? "thread" : "threads"}
+          {resultCount === 0
+            ? "No matching threads"
+            : `Show ${resultCount} ${resultCount === 1 ? "thread" : "threads"}`}
         </button>
       </div>
     </Sheet>

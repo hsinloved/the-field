@@ -33,8 +33,11 @@ export default function Sheet({ open, onClose, title, eyebrow, children }: Sheet
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
-    const { overflow } = document.body.style;
-    document.body.style.overflow = "hidden";
+    // iOS Safari ignores overflow:hidden on body alone; pin the body in place instead.
+    const body = document.body.style;
+    const prev = { position: body.position, top: body.top, width: body.width, overflow: body.overflow };
+    const scrollY = window.scrollY;
+    Object.assign(body, { position: "fixed", top: `-${scrollY}px`, width: "100%", overflow: "hidden" });
     // Focus the dialog itself so screen readers announce the title, not the close button.
     requestAnimationFrame(() => panelRef.current?.focus());
 
@@ -60,7 +63,8 @@ export default function Sheet({ open, onClose, title, eyebrow, children }: Sheet
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
+      Object.assign(body, prev);
+      window.scrollTo(0, scrollY);
       opener?.focus?.({ preventScroll: true });
     };
   }, [open, onClose]);

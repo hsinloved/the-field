@@ -53,16 +53,20 @@ export default function EntryView({ threads }: { threads: Thread[] }) {
           </h1>
         </header>
 
-        <section aria-label="Situations" className="mb-8">
+        <section className="mb-8">
           {/* Edge-to-edge scroller; the last chip is cut off at the edge to hint there's more. */}
-          <ul className="no-scrollbar -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-2 overflow-x-auto px-5 pb-1">
+          <ul
+            role="radiogroup"
+            aria-label="Situations (choose one)"
+            className="no-scrollbar -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-2 overflow-x-auto px-5 pb-1">
             {CONTEXT_PROMPTS.map((p) => {
               const on = prompt === p.label;
               return (
-                <li key={p.label} className="shrink-0 snap-start">
+                <li key={p.label} role="none" className="shrink-0 snap-start">
                   <button
                     type="button"
-                    aria-pressed={on}
+                    role="radio"
+                    aria-checked={on}
                     onClick={() => choosePrompt(p.label, p.filters)}
                     className="min-h-11 border px-4 font-display text-[18px] italic transition-colors duration-150 active:opacity-70"
                     style={{
