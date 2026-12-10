@@ -29,9 +29,12 @@ export default function Sheet({ open, onClose, title, eyebrow, children }: Sheet
   const controls = useDragControls();
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  // The scrim mounts under the finger: a fast double-tap must not open-then-close.
+  const openedAt = useRef(0);
 
   useEffect(() => {
     if (!open) return;
+    openedAt.current = performance.now();
     const opener = document.activeElement as HTMLElement | null;
     // iOS Safari ignores overflow:hidden on body alone; pin the body in place instead.
     const body = document.body.style;
@@ -83,7 +86,9 @@ export default function Sheet({ open, onClose, title, eyebrow, children }: Sheet
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.15 } }}
-            onClick={onClose}
+            onClick={() => {
+              if (performance.now() - openedAt.current > 300) onClose();
+            }}
             aria-hidden="true"
           />
           <motion.div

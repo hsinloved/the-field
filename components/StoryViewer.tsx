@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PeekSheet from "./PeekSheet";
@@ -78,10 +78,17 @@ export default function StoryViewer({
     };
   }, []);
 
-  // --- Gesture layer (pointer events: works for touch, pen and mouse) ---
+  // --- Gestures (pointer events: touch, pen and mouse) ---
+  // Handled on the root so a swipe that starts on a product label still moves frames.
+  const suppressClick = useRef(false);
+  const fromControl = useRef(false);
   const onPointerDown = (e: React.PointerEvent) => {
+    // Browsers may not send a click after a swipe, so a stale flag must not eat the next tap.
+    suppressClick.current = false;
+    const target = e.target as HTMLElement;
+    if (peekId || target.closest('[role="dialog"]')) return;
+    fromControl.current = !!target.closest("button,a");
     start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const s = start.current;
@@ -97,11 +104,21 @@ export default function StoryViewer({
     if (!s || s.id !== e.pointerId) return;
     const dx = e.clientX - s.x;
     const dy = e.clientY - s.y;
+    const isTap = Math.abs(dx) < TAP_SLOP && Math.abs(dy) < TAP_SLOP;
+    // A swipe that began on a control must not also activate it.
+    if (!isTap && fromControl.current) suppressClick.current = true;
     if (dy > DISMISS_PX && dy > Math.abs(dx)) return close();
     if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy)) return go(dx < 0 ? 1 : -1);
-    if (Math.abs(dx) < TAP_SLOP && Math.abs(dy) < TAP_SLOP) {
+    if (isTap && !fromControl.current) {
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
       go(e.clientX - rect.left < rect.width / 3 ? -1 : 1);
+    }
+  };
+  const onClickCapture = (e: React.MouseEvent) => {
+    if (suppressClick.current) {
+      suppressClick.current = false;
+      e.preventDefault();
+      e.stopPropagation();
     }
   };
 
@@ -110,7 +127,16 @@ export default function StoryViewer({
   const sub = isNote ? "text-stone-dark" : "text-paper/80";
 
   return (
-    <div
+    <main
+      aria-label={thread.title}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => {
+        start.current = null;
+        setDragY(0);
+      }}
+      onClickCapture={onClickCapture}
       className="relative h-dvh w-full select-none overflow-hidden"
       style={{
         background: `linear-gradient(170deg, ${a}, ${b})`,
@@ -126,18 +152,8 @@ export default function StoryViewer({
           : `Frame ${index + 1} of ${thread.frames.length}. ${frame!.phase}, ${frame!.time}. ${frame!.caption}`}
       </p>
 
-      {/* Gesture layer, under the controls */}
-      <div
-        className="absolute inset-0 z-10 touch-none"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => {
-          start.current = null;
-          setDragY(0);
-        }}
-        aria-hidden="true"
-      />
+      {/* Surface for taps and swipes; touch-none stops the browser claiming the gesture. */}
+      <div className="absolute inset-0 z-10 touch-none" aria-hidden="true" />
 
       {/* Top chrome, below the notch / Dynamic Island */}
       <div className="absolute inset-x-0 top-0 z-20" style={{ paddingTop: "env(safe-area-inset-top)" }}>
@@ -195,13 +211,12 @@ export default function StoryViewer({
         </nav>
       </div>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
+      {/* Fade-in only: the new frame is tappable the instant it appears (no exit wait). */}
+      <motion.div
           key={index}
-          initial={{ opacity: 0 }}
+          initial={{ opacity: 0.2 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.15 } }}
-          transition={{ duration: 0.3 }}
+          transition={{ duration: 0.25 }}
           className="pointer-events-none absolute inset-0"
         >
           {isNote ? (
@@ -238,7 +253,7 @@ export default function StoryViewer({
                     type="button"
                     onClick={() => setPeekId(an.productId)}
                     aria-haspopup="dialog"
-                    className="pointer-events-auto absolute z-20 flex min-h-11 max-w-[70vw] -translate-x-1/2 -translate-y-1/2 items-center gap-2 bg-paper/95 px-3 text-ink shadow-[0_2px_12px_rgba(26,25,23,0.18)] active:scale-[0.97] active:opacity-90"
+                    className="pointer-events-auto absolute z-20 flex min-h-11 touch-none max-w-[70vw] -translate-x-1/2 -translate-y-1/2 items-center gap-2 bg-paper/95 px-3 text-ink shadow-[0_2px_12px_rgba(26,25,23,0.18)] active:scale-[0.97] active:opacity-90"
                     // Keep labels clear of the screen edges on narrow phones.
                     style={{ left: `${Math.min(80, Math.max(20, an.x))}%`, top: `${Math.min(64, Math.max(28, an.y))}%` }}
                   >
@@ -270,7 +285,6 @@ export default function StoryViewer({
             </>
           )}
         </motion.div>
-      </AnimatePresence>
 
       {/* Keyboard / switch-access alternatives to the tap zones */}
       <div className="sr-only focus-within:not-sr-only focus-within:absolute focus-within:bottom-4 focus-within:right-4 focus-within:z-30 focus-within:flex focus-within:gap-2">
@@ -283,6 +297,6 @@ export default function StoryViewer({
       </div>
 
       <PeekSheet product={peekId ? products[peekId] : null} tone={thread.tone} onClose={() => setPeekId(null)} />
-    </div>
+    </main>
   );
 }

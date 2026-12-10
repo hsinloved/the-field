@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import Sheet from "./Sheet";
 import type { Product, Tone } from "@/lib/types";
 import { TONE_ACCENT } from "@/lib/design";
@@ -17,6 +17,7 @@ interface Props {
  */
 export default function PeekSheet({ product, tone, onClose }: Props) {
   const [specsOpen, setSpecsOpen] = useState(false);
+  const specsId = useId();
   const accent = TONE_ACCENT[tone];
 
   return (
@@ -47,12 +48,13 @@ export default function PeekSheet({ product, tone, onClose }: Props) {
               type="button"
               className="label flex min-h-12 w-full items-center justify-between text-stone-dark active:opacity-60"
               aria-expanded={specsOpen}
+              aria-controls={specsId}
               onClick={() => setSpecsOpen((v) => !v)}
             >
               Specifications <span aria-hidden>{specsOpen ? "−" : "+"}</span>
             </button>
             {specsOpen && (
-              <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[15px]">
+              <dl id={specsId} className="mb-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[15px]">
                 {Object.entries(product.specs).map(([k, v]) => (
                   <div key={k} className="contents">
                     <dt className="font-mono text-[12px] text-stone-dark">{k}</dt>
